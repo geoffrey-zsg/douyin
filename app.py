@@ -11,6 +11,8 @@ from services.extractor import extract_audio
 from services.transcriber import transcribe_audio
 from services.processor import stream_ai_response
 import uvicorn
+from services.obsidian_writer import save_transcript as obsidian_save_transcript
+from services.obsidian_writer import append_ai_result as obsidian_append_ai_result
 
 load_dotenv()
 
@@ -73,6 +75,14 @@ async def extract(request: ExtractRequest):
                 pass
 
 
+class ObsidianSaveRequest(BaseModel):
+    video_url: str
+    transcript: str
+    ai_result: str = ""
+    action: str = ""
+    model_name: str = ""
+
+
 class ProcessRequest(BaseModel):
     model_id: str
     transcript: str
@@ -110,6 +120,28 @@ async def process(request: ProcessRequest):
 @app.get("/")
 async def root():
     return FileResponse("static/index.html")
+
+
+@app.post("/api/obsidian/save")
+async def obsidian_save(request: ObsidianSaveRequest):
+    config = load_config()
+    vault_path = config.get("obsidian", {}).get("vault_path", "").strip()
+    if not vault_path:
+        raise HTTPException(
+            status_code=500,
+            detail="Obsidian vault_path 未配置，请在 config.yaml 中设置 obsidian.vault_path",
+        )
+    try:
+        if request.ai_result:
+            obsidian_append_ai_result(
+                vault_path, request.video_url, request.ai_result,
+                request.action, request.model_name,
+            )
+        else:
+            obsidian_save_transcript(vault_path, request.video_url, request.transcript)
+        return {"ok": True}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/health")

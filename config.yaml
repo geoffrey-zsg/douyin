@@ -65,3 +65,6 @@ prompts:
   summarize: "请对以下视频文案进行总结，提炼核心观点，用简洁的语言输出3-5个要点：\n\n{transcript}"
   rewrite: "请对以下视频文案进行改写，保持核心意思不变，但使表达更加流畅自然、吸引人：\n\n{transcript}"
   recreate: "请基于以下视频文案的主题和核心观点，创作一篇全新的短视频脚本，要有吸引人的开头、清晰的逻辑和有力的结尾：\n\n{transcript}"
+
+obsidian:
+  vault_path: "E:/workspace/obsidian"

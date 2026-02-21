@@ -1,5 +1,6 @@
 import os
 from datetime import date as date_type, datetime
+from typing import Optional
 from urllib.parse import urlparse
 
 ACTION_LABELS = {
@@ -25,7 +26,7 @@ def save_transcript(
     vault_path: str,
     video_url: str,
     transcript: str,
-    today: date_type = None,
+    today: Optional[date_type] = None,
 ) -> str:
     """Create (or overwrite) the note with frontmatter and transcript."""
     if today is None:
@@ -53,7 +54,7 @@ def append_ai_result(
     ai_result: str,
     action: str,
     model_name: str,
-    today: date_type = None,
+    today: Optional[date_type] = None,
 ) -> str:
     """Append an AI result section to the existing note."""
     if today is None:
@@ -61,6 +62,8 @@ def append_ai_result(
     if not os.path.isdir(vault_path):
         raise FileNotFoundError(f"Obsidian vault 路径不存在：{vault_path}")
     note_path = _get_note_path(vault_path, video_url, today)
+    if not os.path.exists(note_path):
+        raise FileNotFoundError(f"笔记文件不存在，请先提取文案：{note_path}")
     action_label = ACTION_LABELS.get(action, action)
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     section = f"\n## {action_label} · {model_name} · {timestamp}\n\n{ai_result}\n"

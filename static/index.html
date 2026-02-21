@@ -116,7 +116,10 @@
     <div style="margin-top:16px;">
       <div class="copy-row">
         <span>处理结果</span>
-        <button class="btn-copy" onclick="copyText(event, 'result-text')">复制</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-copy" onclick="copyText(event, 'result-text')">复制</button>
+          <button class="btn-copy" id="obsidian-btn" onclick="appendToObsidian(event)">保存到 Obsidian</button>
+        </div>
       </div>
       <textarea id="result-text" placeholder="AI 处理结果将在这里流式显示..." readonly></textarea>
     </div>
@@ -257,7 +260,8 @@ async function extractTranscript() {
 
     const data = await res.json();
     document.getElementById('transcript-text').value = data.transcript;
-    setStatus('extract-status', '✅ 文案提取成功', 'success');
+    const saved = await saveToObsidian(url, data.transcript, '', '', '');
+    setStatus('extract-status', saved ? '✅ 文案提取成功，已保存到 Obsidian' : '✅ 文案提取成功', 'success');
   } catch (e) {
     setStatus('extract-status', `❌ ${e.message}`, 'error');
   } finally {
@@ -334,6 +338,40 @@ function copyText(event, id) {
     event.target.textContent = '已复制';
     setTimeout(() => event.target.textContent = orig, 1500);
   });
+}
+
+async function saveToObsidian(videoUrl, transcript, aiResult, action, modelName) {
+  try {
+    const res = await fetch('/api/obsidian/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        video_url: videoUrl,
+        transcript,
+        ai_result: aiResult,
+        action,
+        model_name: modelName,
+      }),
+    });
+    return res.ok;
+  } catch (e) {
+    console.warn('Obsidian 保存失败:', e);
+    return false;
+  }
+}
+
+async function appendToObsidian(event) {
+  const aiResult = document.getElementById('result-text').value.trim();
+  if (!aiResult) return;
+  const videoUrl = document.getElementById('url-input').value.trim();
+  const transcript = document.getElementById('transcript-text').value.trim();
+  const modelName = document.getElementById('model-select').selectedOptions[0].text;
+  const btn = event.target;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  const saved = await saveToObsidian(videoUrl, transcript, aiResult, currentAction, modelName);
+  btn.textContent = saved ? '已保存 ✓' : '保存失败';
+  setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2000);
 }
 
 loadModels();

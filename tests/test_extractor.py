@@ -1,24 +1,61 @@
+import asyncio
+import os
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from services.extractor import extract_audio
 
 
-def test_extract_audio_returns_path_string():
-    """extract_audio should return a file path string."""
-    with patch("services.extractor.yt_dlp.YoutubeDL") as mock_ydl_class:
-        mock_ydl = MagicMock()
-        mock_ydl.__enter__ = MagicMock(return_value=mock_ydl)
-        mock_ydl.__exit__ = MagicMock(return_value=False)
-        mock_ydl.extract_info = MagicMock(return_value={"title": "test"})
-        mock_ydl_class.return_value = mock_ydl
+def _run(coro):
+    return asyncio.run(coro)
 
-        import tempfile, os
-        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
-            tmp_path = f.name
 
-        with patch("services.extractor.glob.glob", return_value=[tmp_path]):
-            result = extract_audio("https://www.douyin.com/video/123")
-            assert isinstance(result, str)
-            assert result.endswith(".mp3") or result.endswith(".m4a") or result.endswith(".webm")
+def test_extract_audio_falls_back_to_mp4_when_ffmpeg_missing():
+    """extract_audio returns an mp4 path when ffmpeg is not installed."""
 
-        os.unlink(tmp_path)
+    async def fake_download(video_url, output_path):
+        with open(output_path, "wb") as f:
+            f.write(b"fake video data")
+
+    async def run():
+        with (
+            # Mock the sync subprocess wrapper (what extract_audio actually calls)
+            patch(
+                "services.extractor._subprocess_get_video_url",
+                return_value="https://cdn.example.com/video.mp4",
+            ),
+            patch(
+                "services.extractor._download_video",
+                side_effect=fake_download,
+            ),
+            # Mock the sync ffmpeg wrapper to report failure
+            patch(
+                "services.extractor._ffmpeg_to_mp3",
+                return_value=False,
+            ),
+        ):
+            return await extract_audio("https://www.douyin.com/video/123456789")
+
+    result = _run(run())
+    assert isinstance(result, str)
+    assert result.endswith(".mp4")
+
+    if os.path.exists(result):
+        os.unlink(result)
+        try:
+            os.rmdir(os.path.dirname(result))
+        except OSError:
+            pass
+
+
+def test_extract_audio_raises_when_browser_finds_no_url():
+    """extract_audio raises RuntimeError when the subprocess cannot find a video URL."""
+
+    async def run():
+        with patch(
+            "services.extractor._subprocess_get_video_url",
+            side_effect=RuntimeError("无法从抖音页面提取视频地址"),
+        ):
+            return await extract_audio("https://www.douyin.com/video/123456789")
+
+    with pytest.raises(RuntimeError, match="无法从抖音页面提取视频地址"):
+        _run(run())

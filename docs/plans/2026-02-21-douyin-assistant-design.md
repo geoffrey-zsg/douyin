@@ -1,7 +1,7 @@
 # 抖音视频文案助手 - 设计文档
 
 **日期：** 2026-02-21
-**状态：** 已批准
+**状态：** 已实现
 
 ## 概述
 
@@ -15,7 +15,9 @@
 |---|---|---|
 | 后端 | Python 3.10+ + FastAPI | HTTP 服务、API 路由 |
 | 前端 | 单页 HTML + 原生 JS | 用户界面 |
-| 视频处理 | yt-dlp | 仅提取音频（MP3） |
+| 视频提取 | Playwright (Chromium) + subprocess | 无头浏览器拦截视频 CDN 地址 |
+| 音频下载 | httpx 异步流式下载 | 从 CDN 拉取 mp4/音频 |
+| 音频转换 | ffmpeg（可选） | mp4 → mp3，不可用时直接传 mp4 |
 | 语音识别 | 硅基流动 Whisper API | 云端中文语音识别 |
 | AI 处理 | LiteLLM | 统一多模型调用接口 |
 
@@ -23,18 +25,35 @@
 
 ```
 douyin/
-├── app.py              # FastAPI 主程序（启动入口）
-├── requirements.txt    # Python 依赖
-├── config.yaml         # 模型列表配置
-├── .env.example        # API 密钥模板
-└── static/
-    └── index.html      # 单页前端（内含 CSS/JS）
+├── app.py                  # FastAPI 主程序（启动入口）
+├── requirements.txt        # Python 依赖
+├── config.yaml             # 模型列表与配置
+├── .env.example            # API 密钥模板
+├── .gitignore
+├── services/
+│   ├── extractor.py        # 视频提取（Playwright 子进程）
+│   ├── transcriber.py      # 语音识别（SiliconFlow Whisper）
+│   └── processor.py        # AI 处理（LiteLLM 流式）
+├── static/
+│   └── index.html          # 单页前端（内含 CSS/JS）
+├── tests/
+│   ├── test_extract_api.py
+│   ├── test_extractor.py
+│   ├── test_models_api.py
+│   ├── test_process_api.py
+│   ├── test_processor.py
+│   └── test_transcriber.py
+└── docs/
+    └── plans/
+        ├── 2026-02-21-douyin-assistant-design.md
+        └── 2026-02-21-douyin-assistant-plan.md
 ```
 
 ### 启动方式
 
 ```bash
 pip install -r requirements.txt
+python -m playwright install chromium
 python app.py
 # 访问 http://localhost:8000
 ```
@@ -44,15 +63,23 @@ python app.py
 ```
 用户输入抖音链接
     ↓
-yt-dlp 仅提取音频（临时 MP3 文件，约 1-2MB/分钟）
+Playwright 无头 Chromium 子进程（避免 Windows asyncio 事件循环限制）
+  └─ 加载 cookies.txt 登录态
+  └─ 访问 douyin.com 初始化 JS session
+  └─ 跳转视频页，拦截 aweme/detail API 响应
+  └─ 提取视频 CDN URL → 输出到 stdout
     ↓
-硅基流动 Whisper large-v3 API 云端语音识别
+httpx 异步流式下载视频（mp4）
     ↓
-返回原始文案（删除临时音频文件）
+ffmpeg 提取音频（mp3）→ 不可用时直接用 mp4
     ↓
-用户选择 AI 模型 + 操作类型（总结/改写/二创）
+硅基流动 SenseVoiceSmall API 云端语音识别
     ↓
-LiteLLM 调用对应模型 API（流式输出）
+返回原始文案（删除临时音视频文件）
+    ↓
+用户选择 AI 模型 + 操作类型（总结/改写/二创/自定义）
+    ↓
+LiteLLM 调用对应模型 API（Server-Sent Events 流式输出）
     ↓
 页面实时显示结果（打字机效果）
 ```
@@ -89,19 +116,19 @@ LiteLLM 调用对应模型 API（流式输出）
 
 | 分类 | 模型 ID | 显示名称 |
 |---|---|---|
-| Anthropic | claude-sonnet-4-5 | Claude Sonnet |
-| Anthropic | claude-haiku-3-5 | Claude Haiku |
+| Anthropic | claude-sonnet-4-6 | Claude Sonnet 4.6 |
+| Anthropic | claude-haiku-3-5 | Claude Haiku 3.5 |
 | OpenAI | gpt-4o | GPT-4o |
 | OpenAI | gpt-4o-mini | GPT-4o Mini |
-| 国内 | deepseek/deepseek-chat | DeepSeek V3 |
-| 国内 | openai/qwen-plus (通过阿里云) | 通义千问 Plus |
-| Google | gemini/gemini-2.0-flash | Gemini 2.0 Flash |
-| 语音识别 | siliconflow/whisper-large-v3 | SiliconFlow Whisper |
+| 国内 | deepseek-chat | DeepSeek V3 |
+| 国内 | qwen-plus（阿里云） | 通义千问 Plus |
+| Google | gemini-2.0-flash | Gemini 2.0 Flash |
+| 语音识别 | FunAudioLLM/SenseVoiceSmall | SiliconFlow Whisper |
 
 ## API 密钥管理
 
 - **方式 1（推荐）：** 页面「设置」面板中输入，存入浏览器 `localStorage`，随用随配
-- **方式 2：** 项目根目录 `.env` 文件预设，服务启动时读取（优先级高于 localStorage）
+- **方式 2：** 项目根目录 `.env` 文件预设，服务启动时读取
 
 ## 后端 API 端点
 
@@ -112,9 +139,20 @@ LiteLLM 调用对应模型 API（流式输出）
 | GET | `/api/models` | 返回可用模型列表 |
 | GET | `/` | 返回前端 HTML 页面 |
 
+## Windows 兼容性说明
+
+抖音视频提取使用 Playwright 无头浏览器。由于 uvicorn 在 Windows 上默认使用
+`SelectorEventLoop`（不支持子进程创建），直接在 asyncio 协程中调用 Playwright
+会报 `NotImplementedError`。
+
+解决方案：将 Playwright 逻辑封装为独立子进程，通过 `subprocess.run()`（同步，
+不依赖 asyncio 事件循环类型）在线程池中调用。子进程启动时自动获得新的
+`ProactorEventLoop`（Python 3.8+ Windows 默认），Playwright 可正常创建 Chromium 进程。
+
 ## 非功能需求
 
 - 单命令启动（`python app.py`）
 - 无需 GPU，本地普通配置电脑可运行
-- 临时音频文件在识别完成后自动删除
+- 临时音视频文件在识别完成后自动删除
 - API 密钥不持久化到服务器端
+- cookies.txt 不纳入版本管理（含敏感登录态）

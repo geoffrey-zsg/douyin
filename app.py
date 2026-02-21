@@ -1,4 +1,6 @@
+import asyncio
 import os
+import traceback
 import yaml
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -55,10 +57,11 @@ async def extract(request: ExtractRequest):
 
     audio_path = None
     try:
-        audio_path = extract_audio(request.url)
+        audio_path = await extract_audio(request.url)
         transcript = transcribe_audio(audio_path, api_key=api_key)
         return {"transcript": transcript}
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         if audio_path and os.path.exists(audio_path):

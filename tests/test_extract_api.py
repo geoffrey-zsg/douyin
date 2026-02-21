@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 from app import app
 
@@ -12,16 +12,17 @@ def test_extract_requires_url():
 
 
 def test_extract_requires_api_key():
-    response = client.post("/api/extract", json={
-        "url": "https://www.douyin.com/video/123",
-        "siliconflow_api_key": ""
-    })
+    with patch.dict("os.environ", {"SILICONFLOW_API_KEY": ""}):
+        response = client.post("/api/extract", json={
+            "url": "https://www.douyin.com/video/123",
+            "siliconflow_api_key": ""
+        })
     assert response.status_code == 400
     assert "api_key" in response.json()["detail"].lower()
 
 
 def test_extract_success():
-    with patch("app.extract_audio", return_value="/tmp/test.mp3"), \
+    with patch("app.extract_audio", new=AsyncMock(return_value="/tmp/test.mp3")), \
          patch("app.transcribe_audio", return_value="测试文案内容"), \
          patch("os.path.exists", return_value=False):
         response = client.post("/api/extract", json={

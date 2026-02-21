@@ -3,10 +3,11 @@ import yaml
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from services.extractor import extract_audio
 from services.transcriber import transcribe_audio
+from services.processor import stream_ai_response
 import uvicorn
 
 load_dotenv()
@@ -67,6 +68,40 @@ async def extract(request: ExtractRequest):
                 os.rmdir(parent)
             except OSError:
                 pass
+
+
+class ProcessRequest(BaseModel):
+    model_id: str
+    transcript: str
+    action: str = "summarize"
+    custom_prompt: str = ""
+    api_keys: dict = {}
+
+
+@app.post("/api/process")
+async def process(request: ProcessRequest):
+    def generate():
+        try:
+            for chunk in stream_ai_response(
+                model_id=request.model_id,
+                transcript=request.transcript,
+                action=request.action,
+                custom_prompt=request.custom_prompt,
+                api_keys=request.api_keys,
+            ):
+                yield f"data: {chunk}\n\n"
+        except Exception as e:
+            yield f"data: [ERROR] {str(e)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.get("/")

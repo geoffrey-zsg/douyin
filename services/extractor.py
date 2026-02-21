@@ -33,6 +33,7 @@ def extract_audio(url: str) -> str:
         ],
         "quiet": True,
         "no_warnings": True,
+        "proxy": "",  # 不使用系统代理，抖音需要直连
     }
 
     cookie_file = dl_config.get("cookie_file", "").strip()

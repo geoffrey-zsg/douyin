@@ -1,7 +1,14 @@
 import glob
 import os
 import tempfile
+import yaml
 import yt_dlp
+
+
+def _load_downloader_config() -> dict:
+    with open("config.yaml", "r", encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    return config.get("downloader", {})
 
 
 def extract_audio(url: str) -> str:
@@ -10,6 +17,7 @@ def extract_audio(url: str) -> str:
     Returns the path to the downloaded audio file.
     Caller is responsible for deleting the file.
     """
+    dl_config = _load_downloader_config()
     tmp_dir = tempfile.mkdtemp()
     output_template = os.path.join(tmp_dir, "%(id)s.%(ext)s")
 
@@ -26,6 +34,12 @@ def extract_audio(url: str) -> str:
         "quiet": True,
         "no_warnings": True,
     }
+
+    cookie_file = dl_config.get("cookie_file", "").strip()
+    if cookie_file and os.path.exists(cookie_file):
+        ydl_opts["cookiefile"] = cookie_file
+    elif dl_config.get("cookies_from_browser", "").strip():
+        ydl_opts["cookiesfrombrowser"] = (dl_config["cookies_from_browser"].strip(),)
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.extract_info(url, download=True)

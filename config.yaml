@@ -50,10 +50,10 @@ generation:
 
 downloader:
   # 从浏览器提取抖音 Cookie，可选: chrome, edge, firefox, chromium
-  # 需要在对应浏览器中登录过抖音
-  cookies_from_browser: edge
-  # 或者使用 Cookie 文件（留空则使用上面的浏览器方式）
-  cookie_file: ""
+  # Chrome 127+ 因加密问题不支持，建议用 cookie_file 方式代替
+  cookies_from_browser: ""
+  # Cookie 文件路径（推荐）：用 "Get cookies.txt LOCALLY" 扩展从 douyin.com 导出
+  cookie_file: "cookies.txt"
 
 asr:
   provider: siliconflow

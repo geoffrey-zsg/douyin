@@ -18,6 +18,19 @@ def load_config() -> dict:
         return yaml.safe_load(f)
 
 
+@app.get("/api/models")
+async def get_models():
+    config = load_config()
+    return [
+        {
+            "id": m["id"],
+            "name": m["name"],
+            "provider": m["provider"],
+        }
+        for m in config["models"]
+    ]
+
+
 @app.get("/")
 async def root():
     return FileResponse("static/index.html")

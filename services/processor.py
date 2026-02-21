@@ -55,33 +55,44 @@ def stream_ai_response(
     """
     import litellm
 
+    # Save previous env values and set new ones
+    old_env = {}
     if api_keys:
         for key, value in api_keys.items():
             if value:
+                old_env[key] = os.environ.get(key)
                 os.environ[key] = value
 
-    config = _load_config()
-    generation = config.get("generation", {})
+    try:
+        config = _load_config()
+        generation = config.get("generation", {})
 
-    model_config = get_model_config(model_id)
-    litellm_model = model_config["litellm_model"]
-    api_base = model_config.get("api_base")
+        model_config = get_model_config(model_id)
+        litellm_model = model_config["litellm_model"]
+        api_base = model_config.get("api_base")
 
-    prompt = build_prompt(action, transcript, custom_prompt)
+        prompt = build_prompt(action, transcript, custom_prompt)
 
-    kwargs = {
-        "model": litellm_model,
-        "messages": [{"role": "user", "content": prompt}],
-        "stream": True,
-        "temperature": generation.get("temperature", 0.7),
-        "max_tokens": generation.get("max_tokens", 2048),
-    }
-    if api_base:
-        kwargs["api_base"] = api_base
+        kwargs = {
+            "model": litellm_model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": True,
+            "temperature": generation.get("temperature", 0.7),
+            "max_tokens": generation.get("max_tokens", 2048),
+        }
+        if api_base:
+            kwargs["api_base"] = api_base
 
-    response = litellm.completion(**kwargs)
+        response = litellm.completion(**kwargs)
 
-    for chunk in response:
-        delta = chunk.choices[0].delta
-        if delta.content:
-            yield delta.content
+        for chunk in response:
+            delta = chunk.choices[0].delta
+            if delta.content:
+                yield delta.content
+    finally:
+        # Restore previous env values
+        for key, old_value in old_env.items():
+            if old_value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = old_value

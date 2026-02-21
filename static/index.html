@@ -85,12 +85,12 @@
   <div class="card">
     <div class="copy-row">
       <h2><span class="badge">2</span>原始文案</h2>
-      <button class="btn-copy" onclick="copyText('transcript-text')">复制</button>
+      <button class="btn-copy" onclick="copyText(event, 'transcript-text')">复制</button>
     </div>
     <textarea id="transcript-text" placeholder="文案将在这里显示，也可以直接粘贴文案..."></textarea>
   </div>
 
-  <\!-- Section 3: AI Processing -->
+  <!-- Section 3: AI Processing -->
   <div class="card">
     <h2><span class="badge">3</span>AI 处理</h2>
 
@@ -116,13 +116,13 @@
     <div style="margin-top:16px;">
       <div class="copy-row">
         <span>处理结果</span>
-        <button class="btn-copy" onclick="copyText('result-text')">复制</button>
+        <button class="btn-copy" onclick="copyText(event, 'result-text')">复制</button>
       </div>
       <textarea id="result-text" placeholder="AI 处理结果将在这里流式显示..." readonly></textarea>
     </div>
   </div>
 
-  <\!-- Settings -->
+  <!-- Settings -->
   <div class="card">
     <details>
       <summary>⚙️ 设置（API 密鑰）</summary>
@@ -303,8 +303,7 @@ async function processTranscript() {
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('
-');
+      const lines = buffer.split('\n');
       buffer = lines.pop();
 
       for (const line of lines) {
@@ -328,7 +327,7 @@ async function processTranscript() {
   }
 }
 
-function copyText(id) {
+function copyText(event, id) {
   const el = document.getElementById(id);
   navigator.clipboard.writeText(el.value).then(() => {
     const orig = event.target.textContent;

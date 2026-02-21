@@ -1,9 +1,12 @@
 import os
 import yaml
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from services.extractor import extract_audio
+from services.transcriber import transcribe_audio
 import uvicorn
 
 load_dotenv()
@@ -29,6 +32,41 @@ async def get_models():
         }
         for m in config["models"]
     ]
+
+
+class ExtractRequest(BaseModel):
+    url: str
+    siliconflow_api_key: str = ""
+
+
+@app.post("/api/extract")
+async def extract(request: ExtractRequest):
+    if not request.siliconflow_api_key:
+        api_key = os.getenv("SILICONFLOW_API_KEY", "")
+    else:
+        api_key = request.siliconflow_api_key
+
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail="SiliconFlow api_key is required. Set it in Settings or .env file."
+        )
+
+    audio_path = None
+    try:
+        audio_path = extract_audio(request.url)
+        transcript = transcribe_audio(audio_path, api_key=api_key)
+        return {"transcript": transcript}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        if audio_path and os.path.exists(audio_path):
+            os.unlink(audio_path)
+            parent = os.path.dirname(audio_path)
+            try:
+                os.rmdir(parent)
+            except OSError:
+                pass
 
 
 @app.get("/")

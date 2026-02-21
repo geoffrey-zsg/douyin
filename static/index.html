@@ -278,6 +278,7 @@ async function processTranscript() {
   const resultArea = document.getElementById('result-text');
 
   btn.disabled = true;
+  document.getElementById('obsidian-btn').disabled = true;
   resultArea.value = '';
   setStatus('process-status', '⏳ AI 处理中...');
 
@@ -328,6 +329,7 @@ async function processTranscript() {
     setStatus('process-status', `❌ ${e.message}`, 'error');
   } finally {
     btn.disabled = false;
+    document.getElementById('obsidian-btn').disabled = false;
   }
 }
 
@@ -362,11 +364,17 @@ async function saveToObsidian(videoUrl, transcript, aiResult, action, modelName)
 
 async function appendToObsidian(event) {
   const aiResult = document.getElementById('result-text').value.trim();
-  if (!aiResult) return;
+  if (!aiResult) {
+    const btn = event.currentTarget;
+    const orig = btn.textContent;
+    btn.textContent = '暂无内容';
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+    return;
+  }
   const videoUrl = document.getElementById('url-input').value.trim();
   const transcript = document.getElementById('transcript-text').value.trim();
   const modelName = document.getElementById('model-select').selectedOptions[0].text;
-  const btn = event.target;
+  const btn = event.currentTarget;
   const orig = btn.textContent;
   btn.disabled = true;
   const saved = await saveToObsidian(videoUrl, transcript, aiResult, currentAction, modelName);

@@ -67,4 +67,5 @@ prompts:
   recreate: "请基于以下视频文案的主题和核心观点，创作一篇全新的短视频脚本，要有吸引人的开头、清晰的逻辑和有力的结尾：\n\n{transcript}"
 
 obsidian:
-  vault_path: "E:/workspace/obsidian"
+  # Obsidian vault 绝对路径，例如 D:/Obsidian/MyVault 或 /Users/xxx/Documents/Obsidian
+  vault_path: ""

@@ -77,7 +77,7 @@ async def extract(request: ExtractRequest):
 
 class ObsidianSaveRequest(BaseModel):
     video_url: str
-    transcript: str
+    transcript: str = ""
     ai_result: str = ""
     action: str = ""
     model_name: str = ""
@@ -140,7 +140,7 @@ async def obsidian_save(request: ObsidianSaveRequest):
         else:
             obsidian_save_transcript(vault_path, request.video_url, request.transcript)
         return {"ok": True}
-    except FileNotFoundError as e:
+    except (FileNotFoundError, PermissionError) as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 

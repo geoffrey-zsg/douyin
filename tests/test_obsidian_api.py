@@ -11,7 +11,7 @@ def test_obsidian_save_requires_video_url():
     assert response.status_code == 422
 
 
-def test_obsidian_save_returns_400_when_nothing_to_save():
+def test_obsidian_save_succeeds_with_empty_transcript():
     with tempfile.TemporaryDirectory() as vault:
         with patch("app.load_config", return_value={"obsidian": {"vault_path": vault}}):
             response = client.post("/api/obsidian/save", json={

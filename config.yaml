@@ -1,0 +1,54 @@
+models:
+  - id: claude-sonnet-4-5
+    name: "Claude Sonnet 4.5"
+    provider: anthropic
+    litellm_model: "claude-sonnet-4-5"
+    api_key_env: ANTHROPIC_API_KEY
+
+  - id: claude-haiku-3-5
+    name: "Claude Haiku 3.5"
+    provider: anthropic
+    litellm_model: "claude-haiku-3-5"
+    api_key_env: ANTHROPIC_API_KEY
+
+  - id: gpt-4o
+    name: "GPT-4o"
+    provider: openai
+    litellm_model: "gpt-4o"
+    api_key_env: OPENAI_API_KEY
+
+  - id: gpt-4o-mini
+    name: "GPT-4o Mini"
+    provider: openai
+    litellm_model: "gpt-4o-mini"
+    api_key_env: OPENAI_API_KEY
+
+  - id: deepseek-chat
+    name: "DeepSeek V3"
+    provider: deepseek
+    litellm_model: "deepseek/deepseek-chat"
+    api_key_env: DEEPSEEK_API_KEY
+
+  - id: qwen-plus
+    name: "通义千问 Plus"
+    provider: dashscope
+    litellm_model: "openai/qwen-plus"
+    api_base: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    api_key_env: DASHSCOPE_API_KEY
+
+  - id: gemini-2-flash
+    name: "Gemini 2.0 Flash"
+    provider: google
+    litellm_model: "gemini/gemini-2.0-flash"
+    api_key_env: GEMINI_API_KEY
+
+asr:
+  provider: siliconflow
+  model: "FunAudioLLM/SenseVoiceSmall"
+  base_url: "https://api.siliconflow.cn/v1"
+  api_key_env: SILICONFLOW_API_KEY
+
+prompts:
+  summarize: "请对以下视频文案进行总结，提炼核心观点，用简洁的语言输出3-5个要点：\n\n{transcript}"
+  rewrite: "请对以下视频文案进行改写，保持核心意思不变，但使表达更加流畅自然、吸引人：\n\n{transcript}"
+  recreate: "请基于以下视频文案的主题和核心观点，创作一篇全新的短视频脚本，要有吸引人的开头、清晰的逻辑和有力的结尾：\n\n{transcript}"

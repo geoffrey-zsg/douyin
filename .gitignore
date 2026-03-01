@@ -10,3 +10,4 @@ build/
 venv/
 cookies.txt
 .claude/
+extract_result.txt
